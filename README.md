@@ -29,15 +29,21 @@ What shapes the design:
 4. Score = similarity (scaled to a maximum of 1) + popularity in the last 7 days (scaled to a maximum of 1).
 5. Already watched items are removed. Users without liked history get recent popular items.
 
+Tied scores are broken by item order, so results do not depend on the machine.
+
 ## Evaluation
 
-Time-based split: train up to a cutoff date, test on the following 7 days. The metric is MAP@10, counting only liked watches as correct.
+Time-based split: train up to a cutoff date, test on the following 7 days. Only liked watches count as correct. "Existing" users have watch history before the cutoff.
 
-| Test | Popularity | Similarity + popularity |
+| Metric (similarity + popularity) | Week after 8 August | Week after 15 August |
 |---|---|---|
-| Existing users, week after 8 August | 0.1119 | 0.1242 |
-| Existing users, week after 15 August | 0.1072 | 0.1193 |
-| New users, week after 15 August | 0.2489 | same list as popularity |
+| MAP@10, existing users | 0.1242 | 0.1193 |
+| MAP@10, new users | 0.2794 | 0.2489 |
+| MAP@10, all users | 0.1708 | 0.1568 |
+| Recall@10 | 0.3250 | 0.3080 |
+| Catalogue coverage | 26.5% | 26.7% |
+
+Popularity alone, for existing users, scored 0.1119 and 0.1072 on the same weeks.
 
 ### Ranker experiment
 
@@ -51,33 +57,34 @@ A LightGBM LambdaRank model was trained on one week and tested on the next, usin
 
 The ranker gained 3.1%, below the 5% set as the bar for the extra complexity, so it is not used. It relied mostly on the popularity and similarity features. Candidate recall was about 40%.
 
-## Home-screen rows
+## Harness
 
-`harness_dev.ipynb` loads a saved draft and builds: Continue watching, Top picks, Because you watched, a genre row, Trending, Popular films and Popular series. A draft only needs to provide `rank(user)`, `similar(item)` and `popular()`.
+`harness_dev.ipynb` does two things with a saved draft:
 
-Titles that differ only by a tag such as `[4K]` are treated as the same work on the home screen.
+- Builds home-screen rows: Continue watching, Top picks, Because you watched, a genre row, Trending, Popular films and Popular series.
+- Scores it on both test weeks, using copies trained only up to each cutoff.
+
+A draft needs to provide `rank(user)`, `similar(item)`, `popular()` and its settings. On the home screen, titles that differ only by a tag such as `[4K]` are treated as the same work.
 
 ## Limitations
 
-- 38.9% of submission users get an identical list.
-- Only 4,884 of 15,963 items are ever recommended.
-- Half-life, popularity weight, popularity window and liked thresholds were chosen on the week after 15 August. The thresholds are hand-picked values, not optimised.
+- <MOST_COMMON>% of submission users get an identical list.
+- Only <DISTINCT> of 15,963 items appear in the submission.
+- Half-life, popularity weight, popularity window and liked thresholds were chosen on the week after 15 August. The thresholds are hand-picked, not optimised.
 - Only two test weeks were used.
 - Each user-item pair has only its last watch date, so the time split is approximate.
 - The home-screen rows have not been evaluated offline. They were inspected for three users.
 - There is no age or audience filtering, so children's titles can appear for any user.
-- The saved draft 1 model is trained on all the data. It must not be scored on any week inside that data.
 
 ## How to run
 
 1. Put the four CSV files in a Google Drive folder.
-2. Open `ott_d1.ipynb` in Google Colab, set `DATA` to that folder, and run all cells. This writes `submission_v1.csv` and `artifacts/draft1/`.
-3. Open `harness_dev.ipynb`, set the same `DATA` path, and run all cells.
+2. Open `ott_d1.ipynb` in Google Colab, set `DATA` to that folder and run all cells. This writes `submission_v1.csv`, the serving model in `artifacts/draft1/` and two evaluation copies.
+3. Open `harness_dev.ipynb`, set the same `DATA` path and run all cells.
 
 Tested with Python 3.13.18, pandas 2.2.3, numpy 2.4.6, scipy 1.16.3 and lightgbm 4.6.0.
 
 ## Next
 
-- Evaluation inside the harness, using models trained only up to the cutoff.
-- Better candidate recall.
+- Improve candidate recall.
 - A Streamlit demo.

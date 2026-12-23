@@ -68,8 +68,8 @@ A draft needs to provide `rank(user)`, `similar(item)`, `popular()` and its sett
 
 ## Limitations
 
-- <MOST_COMMON>% of submission users get an identical list.
-- Only <DISTINCT> of 15,963 items appear in the submission.
+- 38.9% of submission users get an identical list.
+- Only 4,848 of 15,963 items appear in the submission.
 - Half-life, popularity weight, popularity window and liked thresholds were chosen on the week after 15 August. The thresholds are hand-picked, not optimised.
 - Only two test weeks were used.
 - Each user-item pair has only its last watch date, so the time split is approximate.
@@ -82,9 +82,29 @@ A draft needs to provide `rank(user)`, `similar(item)`, `popular()` and its sett
 2. Open `ott_d1.ipynb` in Google Colab, set `DATA` to that folder and run all cells. This writes `submission_v1.csv`, the serving model in `artifacts/draft1/` and two evaluation copies.
 3. Open `harness_dev.ipynb`, set the same `DATA` path and run all cells.
 
-Tested with Python 3.13.18, pandas 2.2.3, numpy 2.4.6, scipy 1.16.3 and lightgbm 4.6.0.
+### Demo app
+
+`app.py` is a Streamlit app that shows the home-screen rows for a dataset user, or for a profile you create by picking and rating titles. It needs the data and the saved model on your computer:
+
+```
+app.py
+ott_data/
+  interactions.csv
+  items_en.csv
+  artifacts/draft1/     copied from Google Drive after step 2
+```
+
+```
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Profiles are stored locally in `ott_data/profiles.json`. Only the ranking method behind "Top picks for you" was evaluated offline.
+
+The notebooks were tested with Python 3.13.18, pandas 2.2.3, numpy 2.4.6, scipy 1.16.3 and lightgbm 4.6.0.
 
 ## Next
 
 - Improve candidate recall.
-- A Streamlit demo.
+- Use watch percentage as a graded signal instead of a liked / not liked cutoff.
+- Test a recurrent model on users with enough watch history.

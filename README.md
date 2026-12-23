@@ -35,7 +35,7 @@ Four CSV files, not included in this repository:
 |---|---|
 | `interactions.csv` | User, item, last watch date, watched percentage, watch time (app only, to estimate runtimes) |
 | `items_en.csv` | Titles, content type, genres, release year |
-| `users_en.csv` | Age, income, sex, kids flag (draft 1 ranker experiment only) |
+| `users_en.csv` | Age, income, sex, kids flag (draft 1 ranker and new-user experiments only) |
 | `sample_submission.csv` | Users to predict for, and the output format (draft 1 only) |
 
 About 5.48 million interactions from 13 March to 22 August 2021. History is thin: before the last week, the median user has 2 items and 37% have only 1.
@@ -69,6 +69,7 @@ Measured on the tuning week, 2 to 8 August.
 | GRU without watch percentage | 1.0% to 1.4% lower | Watch percentage kept |
 | LSTM instead of GRU | Level with GRU | GRU kept, fewer weights |
 | 12 epochs instead of 8 | No better | 8 kept |
+| Separate popular lists by age and sex for new users | Age 4.3% worse, sex +0.6% (within noise), both +0.5% (within noise) | Not used, so the app does not ask for them |
 
 Penalising abandoned titles failed because low completion mostly reflects length: the most "abandoned" popular titles are long series.
 
@@ -99,8 +100,6 @@ In draft 2, "Top picks" uses the GRU. "Because you watched" still uses item-to-i
 | `gru_draft.py` | Runs the trained GRU with numpy only |
 | `harness_dev.ipynb` | Scores the drafts and builds the home screen |
 | `app.py` | Streamlit demo |
-| `title_lengths.py` | Estimates runtimes and episode counts for the app |
-| `make_demo.py` | Builds `demo_data/`, the small dataset for the hosted demo |
 
 ## How to run
 
@@ -123,7 +122,6 @@ Both views can switch between draft 1 and draft 2. "Continue watching" shows min
 ```
 app.py
 gru_draft.py
-title_lengths.py
 ott_data/
   interactions.csv
   items_en.csv
@@ -140,12 +138,6 @@ streamlit run app.py
 ```
 
 Profiles are stored locally in `ott_data/profiles.json`. They have no password, so logging out only switches profiles.
-
-### Hosted demo
-
-Without `ott_data/`, the app uses `demo_data/`: the same trained models with 500 people from the dataset. They were picked at random with a fixed seed, before looking at any prediction, and their IDs were replaced. The folder is not included in this repository; `python make_demo.py` builds it from the full data. Profiles in the hosted demo last only for the visitor's session.
-
-"Pick a random person" is a fair draw. "Show one we got right" is a chosen example and is labelled as one.
 
 Tested with Python 3.13 and TensorFlow 2.22.0.
 

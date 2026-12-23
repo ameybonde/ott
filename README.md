@@ -1,6 +1,31 @@
-# OTT recommender on the KION dataset (draft 1)
+# OTT Recommendation System on the KION dataset
 
-Recommends 10 titles per user from watch history, and builds home-screen rows from the same model.
+Recommends 10 titles per user from watch history, and builds a full home screen from the same model. A GRU trained on each user's watch days improves MAP@10 by about 12.5% over an item-to-item similarity baseline, measured on two unseen weeks.
+
+## Results
+
+Trained up to a cutoff date, tested on the following 7 days. "Existing" users have watch history before the cutoff.
+
+| Metric | Draft 1, after 8 Aug | Draft 2, after 8 Aug | Draft 1, after 15 Aug | Draft 2, after 15 Aug |
+|---|---|---|---|---|
+| MAP@10, existing users | 0.1242 | **0.1397** | 0.1193 | **0.1345** |
+| MAP@10, new users | 0.2794 | 0.2794 | 0.2489 | 0.2489 |
+| MAP@10, all users | 0.1708 | **0.1816** | 0.1568 | **0.1676** |
+| Recall@10 | 0.3250 | **0.3357** | 0.3080 | **0.3220** |
+| Catalogue coverage | **26.4%** | 14.1% | **26.6%** | 15.2% |
+
+Draft 1 is similarity plus popularity. Draft 2 is the GRU plus popularity. New users have no history, so both drafts show them the same popular titles.
+
+Draft 2 is more accurate but recommends far fewer different titles. It can only recommend titles with at least 20 likes, about 5,000 of 15,963.
+
+Gain over draft 1 after tuning draft 1's own settings:
+
+| Watch dates in history | After 8 Aug | After 15 Aug |
+|---|---|---|
+| 1 | +4.1% | +4.0% |
+| 2 | +5.8% | +6.7% |
+| 3 or more | +15.1% | +15.1% |
+| All existing users | +10.9% | +11.1% |
 
 ## Data
 
@@ -8,90 +33,105 @@ Four CSV files, not included in this repository:
 
 | File | Used for |
 |---|---|
-| `interactions.csv` | Training signal: user, item, last watch date, duration, watched percentage |
+| `interactions.csv` | User, item, last watch date, watched percentage, watch time (app only, to estimate runtimes) |
 | `items_en.csv` | Titles, content type, genres, release year |
-| `users_en.csv` | Age, income, sex, kids flag (ranker experiment only) |
-| `sample_submission.csv` | Users to predict for, and the output format |
+| `users_en.csv` | Age, income, sex, kids flag (draft 1 ranker experiment only) |
+| `sample_submission.csv` | Users to predict for, and the output format (draft 1 only) |
 
-What shapes the design:
+About 5.48 million interactions from 13 March to 22 August 2021. History is thin: before the last week, the median user has 2 items and 37% have only 1.
 
-- About 5.48 million interactions, 13 March to 22 August 2021.
-- History is thin. Before the last week, the median user has 2 items, 37% have 1 and 74% have 5 or fewer.
-- The 100 most watched items take 40% of interactions.
-- 33.6% of submission users have no history at all.
-- 22.6% of users with interactions have no profile.
+A watch counts as "liked" at 25% or more for films and 10% or more for series. This definition is the same for every draft, so scores are comparable.
 
-## Method
+## Draft 2: GRU
 
-1. A watch counts as "liked" at 25% or more for films and 10% or more for series.
-2. Item-to-item similarity from liked history: cosine on co-occurrence, shrinkage 10, 100 neighbours per item.
-3. A user's liked items are weighted by recency (half-life 30 days).
-4. Score = similarity (scaled to a maximum of 1) + popularity in the last 7 days (scaled to a maximum of 1).
-5. Already watched items are removed. Users without liked history get recent popular items.
+1. Each user becomes a sequence of watch days, up to 15 days with 5 titles each. The data has dates but no times, so the order within a day is unknown and titles from the same day are averaged.
+2. Each watch gets a value from 0 to 1: how far the user got compared with other viewers of the same title.
+3. A 128-unit GRU reads the days in order and predicts the titles liked on the next watch day.
+4. Final score = GRU probability (scaled to a maximum of 1) + 0.4 x popularity in the last 7 days.
+5. Already watched titles are removed.
 
-Tied scores are broken by item order, so results do not depend on the machine.
+Settings were chosen on the week of 2 to 8 August and then frozen. The two test weeks were scored once with those settings, and training never looked at them.
 
-## Evaluation
+## Draft 1: item-to-item similarity
 
-Time-based split: train up to a cutoff date, test on the following 7 days. Only liked watches count as correct. "Existing" users have watch history before the cutoff.
+Cosine similarity on co-liked titles (shrinkage 10, 100 neighbours), recent watches weighted more (half-life 30 days), plus last-7-day popularity. A LightGBM ranker on top gained 3.1%, below the 5% bar set for the extra complexity, so it was not used.
 
-| Metric (similarity + popularity) | Week after 8 August | Week after 15 August |
+## What was tested and what it showed
+
+Measured on the tuning week, 2 to 8 August.
+
+| Experiment | Result | Decision |
 |---|---|---|
-| MAP@10, existing users | 0.1242 | 0.1193 |
-| MAP@10, new users | 0.2794 | 0.2489 |
-| MAP@10, all users | 0.1708 | 0.1568 |
-| Recall@10 | 0.3250 | 0.3080 |
-| Catalogue coverage | 26.5% | 26.7% |
+| Watch percentage as a weight in draft 1, 12 variants | Best +0.35%, too small to matter | Not used |
+| Penalise titles that people abandon | Up to 7.6% worse | Not used |
+| Compare each watch with other viewers of the same title | +0.5% in draft 1 | Used as GRU input |
+| Tune draft 1 popularity weight and half-life | +1.5% | Used as the stronger baseline |
+| GRU without watch percentage | 1.0% to 1.4% lower | Watch percentage kept |
+| LSTM instead of GRU | Level with GRU | GRU kept, fewer weights |
+| 12 epochs instead of 8 | No better | 8 kept |
 
-Popularity alone, for existing users, scored 0.1119 and 0.1072 on the same weeks.
-
-### Ranker experiment
-
-A LightGBM LambdaRank model was trained on one week and tested on the next, using a sample of 30,000 existing users.
-
-| Method | MAP@10 |
-|---|---|
-| Similarity + popularity | 0.1189 |
-| LightGBM ranker | 0.1226 |
-| Perfect ranking of the same candidates | 0.4530 |
-
-The ranker gained 3.1%, below the 5% set as the bar for the extra complexity, so it is not used. It relied mostly on the popularity and similarity features. Candidate recall was about 40%.
+Penalising abandoned titles failed because low completion mostly reflects length: the most "abandoned" popular titles are long series.
 
 ## Harness
 
-`harness_dev.ipynb` does two things with a saved draft:
+`harness_dev.ipynb` scores any draft and builds its home screen: Continue watching, Top picks, Because you watched, a genre row, Trending, Popular films and Popular series. A draft needs `rank(user)`, `similar(item)`, `popular()` and its settings. Draft 2 was added without changing the scoring or the home screen code.
 
-- Builds home-screen rows: Continue watching, Top picks, Because you watched, a genre row, Trending, Popular films and Popular series.
-- Scores it on both test weeks, using copies trained only up to each cutoff.
-
-A draft needs to provide `rank(user)`, `similar(item)`, `popular()` and its settings. On the home screen, titles that differ only by a tag such as `[4K]` are treated as the same work.
+In draft 2, "Top picks" uses the GRU. "Because you watched" still uses item-to-item similarity.
 
 ## Limitations
 
-- 38.9% of submission users get an identical list.
-- Only 4,848 of 15,963 items appear in the submission.
-- Half-life, popularity weight, popularity window and liked thresholds were chosen on the week after 15 August. The thresholds are hand-picked, not optimised.
-- Only two test weeks were used.
-- Each user-item pair has only its last watch date, so the time split is approximate.
-- The home-screen rows have not been evaluated offline. They were inspected for three users.
-- There is no age or audience filtering, so children's titles can appear for any user.
+- Catalogue coverage fell by almost half with the GRU.
+- Each user-item pair has only its last watch date, so rewatches are invisible and the time split is approximate.
+- Draft 1's original settings were chosen on the week after 15 August, so its score there is slightly flattering. Draft 2 did not use that week.
+- Only two test weeks, from one summer, and one training seed for the final scores.
+- The home-screen rows other than Top picks were not evaluated offline.
+- Profiles created in the app have no watch dates, so each liked title is treated as one day. This was not evaluated.
+- The dataset has no runtimes or episode lists. The app estimates runtimes from watch time and watched percentage, and splits series into parts of about 45 minutes, so episode numbers are not real.
+- There is no age or audience filtering, so children's titles can appear for any user and adult titles for children.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `ott_d1.ipynb` | Draft 1: analysis, baselines, similarity model |
+| `ott_d2.ipynb` | Draft 2: watch percentage experiments, tuning, GRU data |
+| `ott_d2_rnn.ipynb` | Draft 2: GRU training, LSTM comparison, final test |
+| `gru_draft.py` | Runs the trained GRU with numpy only |
+| `harness_dev.ipynb` | Scores the drafts and builds the home screen |
+| `app.py` | Streamlit demo |
+| `title_lengths.py` | Estimates runtimes and episode counts for the app |
+| `make_demo.py` | Builds `demo_data/`, the small dataset for the hosted demo |
 
 ## How to run
 
-1. Put the four CSV files in a Google Drive folder.
-2. Open `ott_d1.ipynb` in Google Colab, set `DATA` to that folder and run all cells. This writes `submission_v1.csv`, the serving model in `artifacts/draft1/` and two evaluation copies.
-3. Open `harness_dev.ipynb`, set the same `DATA` path and run all cells.
+The notebooks run in Google Colab. Put the CSV files and `gru_draft.py` in one Google Drive folder and set `DATA` to it in each notebook. Then run, in order:
+
+1. `ott_d1.ipynb`
+2. `ott_d2.ipynb`
+3. `ott_d2_rnn.ipynb`, with a GPU
+4. `harness_dev.ipynb`
 
 ### Demo app
 
-`app.py` is a Streamlit app that shows the home-screen rows for a dataset user, or for a profile you create by picking and rating titles. It needs the data and the saved model on your computer:
+The app has two views:
+
+- **My profile:** create a profile, rate titles and set how much you watched, and get a home screen.
+- **Predicted vs actual:** pick a random person from the dataset and compare what the model predicted with what they really watched the week after. It uses the models trained only up to 15 August, so nothing leaks.
+
+Both views can switch between draft 1 and draft 2. "Continue watching" shows minutes for films and only the latest episode for series. The app needs the data and saved models on your computer:
 
 ```
 app.py
+gru_draft.py
+title_lengths.py
 ott_data/
   interactions.csv
   items_en.csv
-  artifacts/draft1/     copied from Google Drive after step 2
+  artifacts/
+    draft1/                        all four folders come from Google Drive
+    draft1_eval_2021-08-15/
+    draft2_gru/
+    draft2_gru_eval_2021-08-15/
 ```
 
 ```
@@ -99,12 +139,27 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Profiles are stored locally in `ott_data/profiles.json`. Only the ranking method behind "Top picks for you" was evaluated offline.
+Profiles are stored locally in `ott_data/profiles.json`. They have no password, so logging out only switches profiles.
 
-The notebooks were tested with Python 3.13.18, pandas 2.2.3, numpy 2.4.6, scipy 1.16.3 and lightgbm 4.6.0.
+### Hosted demo
 
-## Next
+Without `ott_data/`, the app uses `demo_data/`: the same trained models with 500 people from the dataset. They were picked at random with a fixed seed, before looking at any prediction, and their IDs were replaced. The folder is not included in this repository; `python make_demo.py` builds it from the full data. Profiles in the hosted demo last only for the visitor's session.
 
-- Improve candidate recall.
-- Use watch percentage as a graded signal instead of a liked / not liked cutoff.
-- Test a recurrent model on users with enough watch history.
+"Pick a random person" is a fair draw. "Show one we got right" is a chosen example and is labelled as one.
+
+Tested with Python 3.13 and TensorFlow 2.22.0.
+
+## Credits
+
+This project uses the MTS KION dataset, available at [github.com/irsafilo/KION_DATASET](https://github.com/irsafilo/KION_DATASET) ([paper](https://arxiv.org/abs/2209.00325)). Thank you to the authors for making it public.
+
+```
+@article{petrov2022mts,
+  title={MTS Kion Implicit Contextualised Sequential Dataset for Movie Recommendation},
+  author={Aleksandr Petrov, Ildar Safilo, Daria Tikhonovich and Dmitry Ignatov},
+  year={2022},
+  booktitle={Proceedings of the ACM RecSys CARS Workshop 2022, September 23d, 2022 Seattle, WA, USA}
+}
+```
+
+This is a student project and is not affiliated with MTS or KION.

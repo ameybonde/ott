@@ -2,6 +2,20 @@
 
 Recommends 10 titles per user from watch history, and builds a full home screen from the same model. A GRU trained on each user's watch days improves MAP@10 by about 12.5% over an item-to-item similarity baseline, measured on two unseen weeks.
 
+## Screenshots
+
+**Predicted vs actual.** The model was trained only up to 15 August, then compared with what a person watched the week after. A green border marks a correct prediction. This person is a chosen example with 3 correct titles. Across 500 random people with 3 or more watch days, 37% had at least one correct title in the top 10.
+
+![Predicted vs actual page: watch history, 10 predictions and what the person watched the week after](screenshots/predicted_vs_actual.png)
+
+**Home screen** for a profile created in the app.
+
+![Home screen with Continue watching, Top picks and similar titles](screenshots/home.png)
+
+**Series page** with progress per episode and ratings.
+
+![Series page with episode picker, minutes slider and rating buttons](screenshots/series.png)
+
 ## Results
 
 Trained up to a cutoff date, tested on the following 7 days. "Existing" users have watch history before the cutoff.
@@ -126,7 +140,7 @@ ott_data/
   interactions.csv
   items_en.csv
   artifacts/
-    draft1/                        all four folders come from Google Drive
+    draft1/                       
     draft1_eval_2021-08-15/
     draft2_gru/
     draft2_gru_eval_2021-08-15/

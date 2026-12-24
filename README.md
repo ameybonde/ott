@@ -6,15 +6,15 @@ Recommends 10 titles per user from watch history, and builds a full home screen 
 
 **Predicted vs actual.** The model was trained only up to 15 August, then compared with what a person watched the week after. A green border marks a correct prediction. This person is a chosen example with 3 correct titles. Across 500 random people with 3 or more watch days, 37% had at least one correct title in the top 10.
 
-![Predicted vs actual page: watch history, 10 predictions and what the person watched the week after](screenshots/predicted_vs_actual.png)
+![Predicted vs actual page: watch history, 10 predictions and what the person watched the week after](predicted_vs_actual.png)
 
 **Home screen** for a profile created in the app.
 
-![Home screen with Continue watching, Top picks and similar titles](screenshots/home.png)
+![Home screen with Continue watching, Top picks and similar titles](home.png)
 
 **Series page** with progress per episode and ratings.
 
-![Series page with episode picker, minutes slider and rating buttons](screenshots/series.png)
+![Series page with episode picker, minutes slider and rating buttons](series.png)
 
 ## Results
 
